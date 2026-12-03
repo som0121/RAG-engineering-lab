@@ -171,3 +171,151 @@ def simulate_late_chunking():
     print("models like Jina that support this natively.")
 
 
+# PRACTICAL IMPLEMENTATION OPTIONS
+
+def show_implementation_options():
+    """
+    Show practical ways to implement late chunking concepts.
+    """
+
+    print("\n" + "=" * 60)
+    print("PRACTICAL IMPLEMENTATION OPTIONS")
+    print("=" * 60)
+
+    options = """
+    OPTION 1: Jina Embeddings (Native Late Chunking Support)
+    ─────────────────────────────────────────────────────────
+    ```python
+    from langchain_community.embeddings import JinaEmbeddings
+
+    embeddings = JinaEmbeddings(
+        model_name="jina-embeddings-v3",
+        late_chunking=True  # Enable late chunking
+    )
+    ```
+    Pros: Native support, best quality
+    Cons: Different model, may need API key
+
+
+    OPTION 2: Contextual Retrieval 
+    ─────────────────────────────────────────────────────────
+    ```python
+    # Prepend LLM-generated context to each chunk
+    context = generate_context(chunk, full_document)
+    contextualized_chunk = f"{context} {chunk}"
+    embedding = embeddings.embed_query(contextualized_chunk)
+    ```
+    Pros: Works with any embedding model
+    Cons: Added LLM cost at indexing time
+
+
+    OPTION 3: Parent Document Retriever
+    ─────────────────────────────────────────────────────────
+    ```python
+    from langchain.retrievers import ParentDocumentRetriever
+
+    retriever = ParentDocumentRetriever(
+        vectorstore=vectorstore,
+        docstore=docstore,
+        child_splitter=child_splitter,
+        parent_splitter=parent_splitter
+    )
+    ```
+    Pros: Returns full context at retrieval time
+    Cons: Doesn't improve embedding quality
+
+
+    OPTION 4: Overlap + Summary Headers
+    ─────────────────────────────────────────────────────────
+    ```python
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=500,
+        chunk_overlap=100  # Overlap captures some context
+    )
+
+    # Add document summary to each chunk
+    for chunk in chunks:
+        chunk.page_content = f"[From: {doc_title}] {chunk.page_content}"
+    ```
+    Pros: Simple, no extra cost
+    Cons: Limited context preservation
+
+
+    RECOMMENDATION:
+    ─────────────────────────────────────────────────────────
+    1. Start with Contextual Retrieval (Lesson 6.2)
+    2. If using Jina, enable native late chunking
+    3. Combine with Parent Document Retriever for best results
+    4. Always use meaningful chunk overlap (10-20%)
+    """
+
+    print(options)
+
+
+# ============================================================
+# COMPARISON TABLE
+# ============================================================
+
+
+def print_comparison():
+    """
+    Print comparison of chunking approaches.
+    """
+
+    print("\n" + "=" * 60)
+    print("CHUNKING APPROACHES COMPARISON")
+    print("=" * 60)
+
+    comparison = """
+
+    ACCURACY IMPROVEMENTS (vs Traditional Chunking):
+    - Overlapping chunks: +3-5%
+    - Contextual Retrieval: +15-20%
+    - Late Chunking: +10-12%
+    - Combined approaches: +25-30%
+    """
+
+    print(comparison)
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+if __name__ == "__main__":
+    print("\n" + "=" * 60)
+    print("LESSON 6.3: LATE CHUNKING")
+    print("=" * 60)
+    print("\nPreserving document context in chunk embeddings")
+    print("=" * 60)
+
+    # 1. Show the problem
+    demonstrate_early_chunking_problem()
+
+    # 2. Visualize approaches
+    visualize_chunking_approaches()
+
+    # 3. Simulate late chunking
+    simulate_late_chunking()
+
+    # 4. Implementation options
+    show_implementation_options()
+
+    # 5. Comparison
+    print_comparison()
+
+    print("\n" + "=" * 60)
+    print("KEY TAKEAWAYS")
+    print("=" * 60)
+    print(
+        """
+    1. Early chunking loses pronoun references ("he", "the company")
+    2. Late chunking embeds full document, then splits embeddings
+    3. Each chunk embedding "knows" about the whole document
+    4. 10-12% accuracy improvement on retrieval tasks
+    5. Options: Jina native, Contextual Retrieval, Parent-Child
+    6. Combine multiple approaches for best results
+    """
+    )
+
+
