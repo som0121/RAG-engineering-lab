@@ -1,7 +1,4 @@
 """
-Lesson 6.2: Contextual Retrieval (Anthropic's Technique)
-FreeCodeCamp Production RAG Course (April 2026)
-
 Problem: When you chunk documents, chunks lose their context.
 "The company was founded in 1994" - Which company? What document is this from?
 
@@ -26,9 +23,8 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 load_dotenv()
 
-# ============================================================
+
 # THE PROBLEM: CHUNKS LOSE CONTEXT
-# ============================================================
 
 
 def demonstrate_context_loss():
