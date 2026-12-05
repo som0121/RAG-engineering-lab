@@ -255,3 +255,169 @@ def rewrite_query(state: RAGState) -> dict:
     print(f"[REWRITE] Rewritten: '{rewritten}'")
 
     return {"rewritten_query": rewritten, "retry_count": retry_count + 1}
+
+
+def generate_answer(state: RAGState) -> dict:
+
+    """
+    Generate the final answer using retrieved documents.
+    """
+    query = state["query"]
+    documents = state["documents"]
+
+    print(f"\n[GENERATE] Creating answer from {len(documents)} documents...")
+
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+
+    # Format documents
+    context = "\n\n".join(
+        [
+            f"Source: {doc.metadata.get('source', 'unknown')}\n{doc.page_content}"
+            for doc in documents
+        ]
+    )
+
+    generate_prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                """You are a helpful assistant answering questions based on provided context.
+
+                Use ONLY the information in the context to answer. If the context doesn't contain
+                enough information, say so clearly.
+
+                Always cite your sources by mentioning which document the information came from.""",
+            ),
+            (
+                "human",
+                """Context:
+            {context}
+
+            Question: {query}
+
+            Answer:""",
+
+            ),
+        ]
+    )
+
+    chain = generate_prompt | llm
+    result = chain.invoke({"context": context, "query": query})
+
+    print(f"[GENERATE] Answer generated")
+
+    return {"generation": result.content}
+
+
+def generate_fallback(state: RAGState) -> dict:
+    """
+    Generate a fallback response when retrieval fails after all retries.
+    """
+    query = state["query"]
+
+    print(f"\n[FALLBACK] Retrieval failed after {state.get('retry_count', 0)} attempts")
+
+    fallback_message = f"""I couldn't find relevant information to answer your question: "{query}"
+
+    This could mean:
+    1. The information isn't in my knowledge base
+    2. Try rephrasing your question with different terms
+    3. The topic might not be covered in the available documents
+
+    Would you like to try a different question?"""
+
+    return {"generation": fallback_message}
+
+
+# ============================================================
+# ROUTING FUNCTIONS
+# ============================================================
+
+
+def should_retry_or_generate(
+    state: RAGState,
+    
+) -> Literal["rewrite", "generate", "fallback"]:
+    """
+    Decide whether to retry retrieval or proceed to generation.
+
+    This is the BRAIN of agentic RAG - making decisions based on retrieval quality.
+    """
+    relevance_score = state.get("relevance_score", 0)
+    retry_count = state.get("retry_count", 0)
+    max_retries = state.get("max_retries", 2)
+    documents = state.get("documents", [])
+
+    print(
+        f"\n[ROUTER] Evaluating: score={relevance_score:.2f}, retries={retry_count}/{max_retries}, docs={len(documents)}"
+    )
+
+    # If we have relevant documents, generate
+    if relevance_score >= 0.5 and len(documents) > 0:
+        print("[ROUTER] -> GENERATE (good relevance)")
+        return "generate"
+
+    # If we can retry, rewrite query
+    if retry_count < max_retries:
+        print("[ROUTER] -> REWRITE (low relevance, retrying)")
+        return "rewrite"
+
+    # Out of retries
+    if len(documents) > 0:
+        print("[ROUTER] -> GENERATE (out of retries, using available docs)")
+        return "generate"
+    else:
+        print("[ROUTER] -> FALLBACK (no relevant documents)")
+        return "fallback"
+
+
+# ============================================================
+# BUILD THE GRAPH
+# ============================================================
+
+
+def build_agentic_rag_graph():
+    """
+    Build the LangGraph workflow for agentic RAG.
+
+    Flow:
+    1. retrieve -> grade -> [decision]
+    2. If low relevance and retries left: rewrite -> retrieve (loop)
+    3. If good relevance or out of retries: generate
+    4. If no documents at all: fallback
+    """
+
+    # Create the graph with our state schema
+    workflow = StateGraph(RAGState)
+
+    # Add nodes
+    workflow.add_node("retrieve", retrieve_documents)
+    workflow.add_node("grade", grade_documents)
+    workflow.add_node("rewrite", rewrite_query)
+    workflow.add_node("generate", generate_answer)
+    workflow.add_node("fallback", generate_fallback)
+
+    # Set entry point
+    workflow.set_entry_point("retrieve")
+
+    # Add edges
+    workflow.add_edge("retrieve", "grade")
+
+    # Conditional edge from grade
+    workflow.add_conditional_edges(
+        "grade",
+        should_retry_or_generate,
+        {"rewrite": "rewrite", "generate": "generate", "fallback": "fallback"},
+    )
+
+    # After rewrite, go back to retrieve
+    workflow.add_edge("rewrite", "retrieve")
+
+    # Terminal nodes
+    workflow.add_edge("generate", END)
+    workflow.add_edge("fallback", END)
+
+    # Compile the graph
+    app = workflow.compile()
+
+    return app
