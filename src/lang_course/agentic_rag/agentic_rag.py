@@ -110,3 +110,148 @@ def create_sample_vectorstore():
     )
 
     return vectorstore
+
+
+# ============================================================
+# NODE FUNCTIONS
+# ============================================================
+
+
+def retrieve_documents(state: RAGState) -> dict:
+    """
+    Retrieve documents based on the query.
+    Uses rewritten_query if available, otherwise original query.
+    """
+    query = state.get("rewritten_query") or state["query"]
+
+    print(f"\n[RETRIEVE] Searching for: '{query}'")
+
+    vectorstore = state.get("_vectorstore")  # Injected at runtime
+    if not vectorstore:
+        # Fallback - create new (in production, pass via config)
+        vectorstore = create_sample_vectorstore()
+
+    retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
+    documents = retriever.invoke(query)
+
+    print(f"[RETRIEVE] Found {len(documents)} documents")
+    for i, doc in enumerate(documents, 1):
+        print(
+            f"  {i}. {doc.metadata.get('source', 'unknown')}: {doc.page_content[:50]}..."
+        )
+
+    return {"documents": documents}
+
+
+def grade_documents(state: RAGState) -> dict:
+    """
+    Grade retrieved documents for relevance to the query.
+    This is the KEY difference from traditional RAG - we evaluate before generating.
+    """
+    query = state["query"]
+    documents = state["documents"]
+
+    print(f"\n[GRADE] Evaluating {len(documents)} documents for relevance...")
+
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+
+    grading_prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+    """You are a relevance grader. Given a user query and a document,
+        determine if the document contains information relevant to answering the query.
+
+        Output ONLY a number between 0 and 1:
+        - 1.0 = Highly relevant, directly answers the query
+        - 0.7 = Somewhat relevant, contains related information
+        - 0.3 = Marginally relevant, tangentially related
+        - 0.0 = Not relevant at all
+
+        Output ONLY the number, nothing else.""",
+
+            ),
+            (
+                "human",
+                """Query: {query}
+
+        Document: {document}
+
+        Relevance score (0-1):""",
+            ),
+        ]
+    )
+
+    # Grade each document and calculate average
+    scores = []
+    relevant_docs = []
+
+    for doc in documents:
+        chain = grading_prompt | llm
+        result = chain.invoke({"query": query, "document": doc.page_content})
+
+        try:
+            score = float(result.content.strip())
+        except ValueError:
+            score = 0.5  # Default if parsing fails
+
+        scores.append(score)
+        print(f"  - {doc.metadata.get('source', 'unknown')}: {score:.2f}")
+
+        if score >= 0.5:  # Keep documents with score >= 0.5
+            relevant_docs.append(doc)
+
+    avg_score = sum(scores) / len(scores) if scores else 0
+    print(f"[GRADE] Average relevance: {avg_score:.2f}")
+    print(f"[GRADE] Keeping {len(relevant_docs)}/{len(documents)} documents")
+
+    return {"documents": relevant_docs, "relevance_score": avg_score}
+
+
+def rewrite_query(state: RAGState) -> dict:
+    """
+    Rewrite the query to improve retrieval.
+    Called when initial retrieval doesn't find relevant documents.
+    """
+    query = state["query"]
+    retry_count = state.get("retry_count", 0)
+
+    print(f"\n[REWRITE] Attempt {retry_count + 1}: Improving query...")
+
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
+
+    rewrite_prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+
+        """You are a query rewriter for a RAG system.
+        The original query didn't retrieve relevant documents.
+
+        Rewrite the query to be more specific and likely to match relevant documents.
+        Consider:
+        - Adding synonyms or related terms
+        - Being more specific about what information is needed
+        - Rephrasing to match how documentation is typically written
+
+        Output ONLY the rewritten query, nothing else.""",
+
+            ),
+
+            (
+                "human",
+                """Original query: {query}
+
+        Rewritten query:""",
+            ),
+        ]
+    )
+
+    chain = rewrite_prompt | llm
+    result = chain.invoke({"query": query})
+    rewritten = result.content.strip()
+
+    print(f"[REWRITE] Original: '{query}'")
+    print(f"[REWRITE] Rewritten: '{rewritten}'")
+
+    return {"rewritten_query": rewritten, "retry_count": retry_count + 1}
