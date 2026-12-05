@@ -336,7 +336,7 @@ def generate_fallback(state: RAGState) -> dict:
 
 def should_retry_or_generate(
     state: RAGState,
-    
+
 ) -> Literal["rewrite", "generate", "fallback"]:
     """
     Decide whether to retry retrieval or proceed to generation.
@@ -421,3 +421,153 @@ def build_agentic_rag_graph():
     app = workflow.compile()
 
     return app
+
+
+# ============================================================
+# DEMO
+# ============================================================
+
+
+def run_demo():
+    """Run the agentic RAG demo."""
+
+    print("=" * 60)
+    print("AGENTIC RAG DEMO")
+    print("=" * 60)
+
+    # Create vector store
+    print("\nSetting up vector store...")
+    vectorstore = create_sample_vectorstore()
+
+    # Build the graph
+    print("Building agentic RAG graph...")
+    app = build_agentic_rag_graph()
+
+    # Test queries
+    test_queries = [
+        "How do I install LangGraph?",  # Should find relevant docs
+        "What is StateGraph in LangGraph?",  # Should find relevant docs
+        "How do I make pizza?",  # Should NOT find relevant docs (tests fallback)
+    ]
+
+    for query in test_queries:
+        print("\n" + "=" * 60)
+        print(f"QUERY: {query}")
+        print("=" * 60)
+
+        # Run the graph
+        initial_state = {
+            "query": query,
+            "rewritten_query": "",
+            "documents": [],
+            "generation": "",
+            "relevance_score": 0.0,
+            "retry_count": 0,
+            "max_retries": 2,
+            "_vectorstore": vectorstore,  # Pass vectorstore via state
+        }
+
+        result = app.invoke(initial_state)
+
+        print("\n" + "-" * 60)
+        print("FINAL ANSWER:")
+        print("-" * 60)
+        print(result["generation"])
+
+    # Cleanup
+    vectorstore.delete_collection()
+
+
+# ============================================================
+# VISUALIZE THE GRAPH
+# ============================================================
+
+
+def print_graph_structure():
+    """Print the graph structure for understanding."""
+
+    print("\n" + "=" * 60)
+    print("AGENTIC RAG GRAPH STRUCTURE")
+    print("=" * 60)
+
+    structure = """
+    ┌─────────────────────────────────────────────────────────────┐
+    │                      START                                  │
+    └─────────────────────────┬───────────────────────────────────┘
+                              │
+                              ▼
+                    ┌─────────────────┐
+                    │    RETRIEVE     │
+                    │  (get docs from │
+                    │   vectorstore)  │
+                    └────────┬────────┘
+                             │
+                             ▼
+                    ┌─────────────────┐
+                    │     GRADE       │
+                    │ (LLM evaluates  │
+                    │   relevance)    │
+                    └────────┬────────┘
+                             │
+              ┌──────────────┼──────────────┐
+              │              │              │
+     (low relevance,   (good relevance)  (no docs,
+      can retry)                         out of retries)
+              │              │              │
+              ▼              ▼              ▼
+    ┌─────────────┐  ┌─────────────┐  ┌─────────────┐
+    │   REWRITE   │  │  GENERATE   │  │  FALLBACK   │
+    │ (improve    │  │  (create    │  │  (graceful  │
+    │   query)    │  │   answer)   │  │   failure)  │
+    └──────┬──────┘  └──────┬──────┘  └──────┬──────┘
+           │                │                │
+           │                ▼                ▼
+           │         ┌─────────────────────────┐
+           │         │          END            │
+           │         └─────────────────────────┘
+           │
+           └──────────► (back to RETRIEVE)
+
+    KEY INSIGHT: The loop between REWRITE → RETRIEVE → GRADE
+    allows the system to self-correct and improve retrieval!
+    """
+
+    print(structure)
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+if __name__ == "__main__":
+    print("\n" + "=" * 60)
+    print("LESSON 6.4: AGENTIC RAG WITH LANGGRAPH")
+    print("=" * 60)
+    print("\nRAG that thinks, evaluates, and retries!")
+    print("=" * 60)
+
+    # Show graph structure
+    print_graph_structure()
+
+    # Run demo
+    run_demo()
+
+    print("\n" + "=" * 60)
+    print("KEY TAKEAWAYS")
+    print("=" * 60)
+    print(
+        """
+    1. Traditional RAG is one-shot: retrieve → generate
+    2. Agentic RAG adds evaluation and retry loops
+    3. LangGraph StateGraph enables cyclic workflows
+    4. Key pattern: retrieve → grade → [rewrite if needed] → generate
+    5. Graceful fallback when retrieval fails completely
+    6. This is THE production RAG pattern for 2026
+
+    WHEN TO USE AGENTIC RAG:
+    - Complex queries that might need reformulation
+    - High-stakes applications where answer quality matters
+    - When you have diverse document types
+    - User-facing applications (vs batch processing)
+    """
+    )
