@@ -268,3 +268,212 @@ def extract_entities_with_llm(text: str) -> dict:
     print(result.content)
 
     return result.content
+
+# ============================================================
+# GRAPHRAG ARCHITECTURE
+# ============================================================
+
+
+def show_graphrag_architecture():
+    """
+    Show the full GraphRAG architecture.
+    """
+
+    print("\n" + "=" * 60)
+    print("GRAPHRAG ARCHITECTURE")
+    print("=" * 60)
+
+    architecture = """
+    ┌─────────────────────────────────────────────────────────────┐
+    │                    INDEXING PHASE                           │
+    └─────────────────────────────────────────────────────────────┘
+
+    Documents           LLM Extraction          Knowledge Graph
+    ┌─────────┐        ┌─────────────┐         ┌─────────────┐
+    │  Doc 1  │───────▶│  Extract    │────────▶│   Entities  │
+    │  Doc 2  │        │  Entities & │         │      +      │
+    │  Doc 3  │        │  Relations  │         │ Relationships│
+    └─────────┘        └─────────────┘         └─────────────┘
+                              │
+                              ▼
+                       ┌─────────────┐
+                       │  Community  │  (Group related entities)
+                       │  Detection  │
+                       └─────────────┘
+                              │
+                              ▼
+                       ┌─────────────┐
+                       │  Generate   │  (LLM summarizes each community)
+                       │  Summaries  │
+                       └─────────────┘
+
+
+    ┌─────────────────────────────────────────────────────────────┐
+    │                    QUERY PHASE                              │
+    └─────────────────────────────────────────────────────────────┘
+
+    User Query             Processing              Response
+    ┌─────────┐        ┌─────────────┐         ┌─────────────┐
+    │ "Who    │───────▶│ 1. Identify │────────▶│  "Mike and  │
+    │ works   │        │    entities │         │   Lisa work │
+    │ with    │        │ 2. Traverse │         │   in the    │
+    │ CEO's   │        │    graph    │         │   Executive │
+    │ asst?"  │        │ 3. Generate │         │   Dept..."  │
+    └─────────┘        └─────────────┘         └─────────────┘
+
+
+    TWO QUERY MODES:
+
+    LOCAL SEARCH (Multi-hop reasoning):
+    - Identify entities in query
+    - Traverse relationships to find answers
+    - Good for: specific questions about connections
+
+    GLOBAL SEARCH (Holistic understanding):
+    - Use community summaries
+    - Aggregate knowledge across documents
+    - Good for: "What are the main themes?" type questions
+    """
+
+    print(architecture)
+
+
+# ============================================================
+# IMPLEMENTATION OPTIONS
+# ============================================================
+
+
+def show_implementation_options():
+    """
+    Show practical implementation options for GraphRAG.
+    """
+
+    print("\n" + "=" * 60)
+    print("IMPLEMENTATION OPTIONS")
+    print("=" * 60)
+
+    options = """
+    OPTION 1: Microsoft GraphRAG (Recommended for Full Implementation)
+    ─────────────────────────────────────────────────────────────────
+    ```bash
+    pip install graphrag
+
+    # Index documents
+    graphrag index --root ./my_docs
+
+    # Query
+    graphrag query --method local "Who works with the CEO?"
+    graphrag query --method global "What are the main themes?"
+    ```
+    Pros: Full-featured, well-documented, production-ready
+    Cons: Heavy, requires significant compute for indexing
+
+
+    OPTION 2: LangGraph + Neo4j (Custom Implementation)
+    ─────────────────────────────────────────────────────────────────
+    ```python
+    from langchain_community.graphs import Neo4jGraph
+    from langchain.chains import GraphCypherQAChain
+
+    graph = Neo4jGraph(url="bolt://localhost:7687")
+
+    chain = GraphCypherQAChain.from_llm(
+        llm=ChatOpenAI(),
+        graph=graph,
+        verbose=True
+    )
+    result = chain.invoke("Who reports to the CEO?")
+    ```
+    Pros: Full control, integrates with existing Neo4j
+    Cons: Need to manage Neo4j, manual entity extraction
+
+
+    OPTION 3: LlamaIndex Knowledge Graph Index
+    ─────────────────────────────────────────────────────────────────
+    ```python
+    from llama_index.core import KnowledgeGraphIndex
+
+    kg_index = KnowledgeGraphIndex.from_documents(
+        documents,
+        max_triplets_per_chunk=10,
+        include_embeddings=True
+    )
+    query_engine = kg_index.as_query_engine()
+    response = query_engine.query("Who works in Engineering?")
+    ```
+    Pros: Easy to use, good LlamaIndex integration
+    Cons: Less powerful than full GraphRAG
+
+
+    OPTION 4: Hybrid - Vector + Graph
+    ─────────────────────────────────────────────────────────────────
+    Combine traditional RAG with graph traversal:
+
+    1. Vector search to find relevant documents
+    2. Extract entities from retrieved docs
+    3. Graph traversal for multi-hop reasoning
+    4. LLM synthesizes final answer
+
+    Pros: Best of both worlds
+    Cons: More complex to implement
+
+
+    WHEN TO USE GRAPHRAG:
+    ─────────────────────────────────────────────────────────────────
+    . Documents describe relationships (org charts, research papers)
+    . Queries need multi-hop reasoning
+    . "Who/what is connected to X?" type questions
+    . Need global summarization across documents
+
+    . Simple fact retrieval (use standard RAG)
+    . Small document sets (<100 docs)
+    . Real-time indexing requirements
+    . Cost-sensitive applications (indexing is expensive)
+    """
+
+    print(options)
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+if __name__ == "__main__":
+    print("\n" + "=" * 60)
+    print("LESSON 6.5: GRAPHRAG INTRODUCTION")
+    print("=" * 60)
+    print("\nKnowledge graphs for multi-hop reasoning in RAG")
+    print("=" * 60)
+
+    # 1. Show the problem
+    demonstrate_multihop_problem()
+
+    # 2. Build and show knowledge graph
+    G = build_knowledge_graph()
+
+    # 3. Traverse graph for answer
+    traverse_graph_for_answer(G)
+
+    # 4. LLM-based extraction
+    extract_entities_with_llm("")
+
+    # 5. Architecture overview
+    show_graphrag_architecture()
+
+    # 6. Implementation options
+    show_implementation_options()
+
+    print("\n" + "=" * 60)
+    print("KEY TAKEAWAYS")
+    print("=" * 60)
+    print(
+        """
+    1. Traditional RAG fails at multi-hop reasoning
+    2. GraphRAG builds knowledge graphs from documents
+    3. Entities (nodes) + Relationships (edges) = traversable structure
+    4. Local search: traverse graph for specific answers
+    5. Global search: use community summaries for themes
+    6. Use when: relationships matter, multi-hop queries expected
+    7. Microsoft GraphRAG is the go-to production implementation
+    """
+    )
