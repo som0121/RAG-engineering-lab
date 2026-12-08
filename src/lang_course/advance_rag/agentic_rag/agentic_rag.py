@@ -1,6 +1,6 @@
 
 """
-Lesson 6.4: Agentic RAG with LangGraph
+Agentic RAG with LangGraph
 
 Traditional RAG: Query → Retrieve → Generate (one-shot)
 Agentic RAG: Query → Retrieve → Evaluate → [Retry if needed] → Generate

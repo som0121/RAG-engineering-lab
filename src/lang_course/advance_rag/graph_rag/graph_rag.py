@@ -1,5 +1,5 @@
 """
-Lesson 6.5: GraphRAG Introduction
+GraphRAG Introduction
 
 Traditional RAG struggles with multi-hop reasoning:
 Q: "Which employees work in the same department as the CEO's assistant?"
