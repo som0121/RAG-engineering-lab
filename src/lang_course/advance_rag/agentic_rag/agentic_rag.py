@@ -28,10 +28,8 @@ from langgraph.graph import StateGraph, END
 
 load_dotenv()
 
-# ============================================================
-# STATE DEFINITION
-# ============================================================
 
+# STATE DEFINITION
 
 class RAGState(TypedDict):
     """
@@ -50,10 +48,7 @@ class RAGState(TypedDict):
     max_retries: int
 
 
-# ============================================================
 # SETUP: Vector Store with Sample Data
-# ============================================================
-
 
 def create_sample_vectorstore():
     """Create a vector store with sample documents for the demo."""
@@ -112,10 +107,7 @@ def create_sample_vectorstore():
     return vectorstore
 
 
-# ============================================================
 # NODE FUNCTIONS
-# ============================================================
-
 
 def retrieve_documents(state: RAGState) -> dict:
     """
@@ -171,6 +163,8 @@ def grade_documents(state: RAGState) -> dict:
         Output ONLY the number, nothing else.""",
 
             ),
+
+
             (
                 "human",
                 """Query: {query}
@@ -329,10 +323,7 @@ def generate_fallback(state: RAGState) -> dict:
     return {"generation": fallback_message}
 
 
-# ============================================================
 # ROUTING FUNCTIONS
-# ============================================================
-
 
 def should_retry_or_generate(
     state: RAGState,
@@ -371,10 +362,7 @@ def should_retry_or_generate(
         return "fallback"
 
 
-# ============================================================
 # BUILD THE GRAPH
-# ============================================================
-
 
 def build_agentic_rag_graph():
     """
@@ -422,11 +410,7 @@ def build_agentic_rag_graph():
 
     return app
 
-
-# ============================================================
 # DEMO
-# ============================================================
-
 
 def run_demo():
     """Run the agentic RAG demo."""
@@ -478,10 +462,7 @@ def run_demo():
     vectorstore.delete_collection()
 
 
-# ============================================================
 # VISUALIZE THE GRAPH
-# ============================================================
-
 
 def print_graph_structure():
     """Print the graph structure for understanding."""

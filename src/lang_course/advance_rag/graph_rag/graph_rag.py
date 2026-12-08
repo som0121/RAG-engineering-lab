@@ -23,10 +23,7 @@ import networkx as nx
 
 load_dotenv()
 
-# ============================================================
 # THE PROBLEM: MULTI-HOP REASONING
-# ============================================================
-
 
 def demonstrate_multihop_problem():
     """
@@ -78,10 +75,7 @@ def demonstrate_multihop_problem():
     print(reasoning)
 
 
-# ============================================================
 # THE SOLUTION: KNOWLEDGE GRAPHS
-# ============================================================
-
 
 def build_knowledge_graph():
     """
@@ -200,10 +194,7 @@ def traverse_graph_for_answer(G: nx.DiGraph):
     print(f"Others in the same department: {', '.join(coworkers)}")
 
 
-# ============================================================
 # LLM-BASED ENTITY EXTRACTION
-# ============================================================
-
 
 def extract_entities_with_llm(text: str) -> dict:
     """
@@ -269,10 +260,7 @@ def extract_entities_with_llm(text: str) -> dict:
 
     return result.content
 
-# ============================================================
 # GRAPHRAG ARCHITECTURE
-# ============================================================
-
 
 def show_graphrag_architecture():
     """
@@ -338,10 +326,7 @@ def show_graphrag_architecture():
     print(architecture)
 
 
-# ============================================================
 # IMPLEMENTATION OPTIONS
-# ============================================================
-
 
 def show_implementation_options():
     """
@@ -432,11 +417,9 @@ def show_implementation_options():
     """
 
     print(options)
+    
 
-
-# ============================================================
 # MAIN
-# ============================================================
 
 if __name__ == "__main__":
     print("\n" + "=" * 60)
