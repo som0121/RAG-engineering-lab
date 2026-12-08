@@ -412,6 +412,121 @@ def show_colpali_implementation():
 
     print(implementation)
 
+# ============================================================
+# USE CASES
+# ============================================================
+
+
+def show_use_cases():
+    """
+    Show when to use multimodal RAG.
+    """
+
+    print("\n" + "=" * 60)
+    print("WHEN TO USE MULTIMODAL RAG")
+    print("=" * 60)
+
+    use_cases = """
+    PERFECT FOR:
+    ─────────────────────────────────────────────────────────────
+    . Financial Reports
+       - Complex tables with nested headers
+       - Charts showing trends
+       - Footnotes and annotations
+
+    . Technical Documentation
+       - Architecture diagrams
+       - Flowcharts
+       - Code with syntax highlighting
+
+    . Scientific Papers
+       - Figures and graphs
+       - Mathematical equations
+       - Data visualizations
+
+    . Legal Documents
+       - Formatted contracts
+       - Tables of terms
+       - Signature pages.
+    . Medical Records
+       - Diagnostic images
+       - Lab result tables
+       - Clinical charts
+
+
+    NOT NECESSARY FOR:
+    ─────────────────────────────────────────────────────────────
+    . Plain text documents (novels, articles)
+    . Simple structured data (CSV-like)
+    . Documents where text extraction works well
+    . Real-time applications (vision models are slower)
+    . Cost-sensitive applications (GPT-4V costs more)
+
+
+    COST COMPARISON:
+    ─────────────────────────────────────────────────────────────
+    Text RAG:
+    - Embedding: ~$0.0001 per page
+    - Query: ~$0.01 per query (GPT-4o-mini)
+
+    Multimodal RAG:
+    - Embedding: ~$0.001 per page (ColPali + GPU)
+    - Query: ~$0.10 per query (GPT-4o with images)
+
+    ~10x more expensive, but necessary for visual content!
+    """
+
+    print(use_cases)
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+if __name__ == "__main__":
+    print("\n" + "=" * 60)
+    print("LESSON 6.6: MULTIMODAL RAG WITH COLPALI")
+    print("=" * 60)
+    print("\nWhen text extraction isn't enough")
+    print("=" * 60)
+
+    # 1. Show the problem
+    demonstrate_extraction_problem()
+
+    # 2. Explain ColPali approach
+    explain_colpali_approach()
+
+    # 3. Demo vision LLM
+    demo_vision_llm_analysis()
+
+    # 4. Show implementation
+    show_colpali_implementation()
+
+    # 5. Use cases
+    show_use_cases()
+
+    print("\n" + "=" * 60)
+    print("KEY TAKEAWAYS")
+    print("=" * 60)
+    print(
+        """
+    1. Text extraction loses tables, charts, and diagrams
+    2. ColPali embeds document IMAGES, not extracted text
+    3. Vision LLMs (GPT-4o, Claude) can "see" the documents
+    4. Best for: financial reports, technical docs, anything visual
+    5. Trade-off: ~10x more expensive, but preserves information
+    6. The future: documents are images, not text
+
+    IMPLEMENTATION CHECKLIST:
+    . GPU for ColPali embeddings (or use cloud GPU)
+    . pdf2image for PDF → image conversion
+    . Vector DB that supports image embeddings
+    . GPT-4o or Claude for vision-based answering
+    . Fallback to text RAG for plain documents
+    
+    """
+    )
+
 
 
 
