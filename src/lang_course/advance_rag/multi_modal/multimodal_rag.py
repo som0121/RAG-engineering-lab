@@ -249,7 +249,7 @@ def demo_vision_llm_analysis():
     print("KEY ADVANTAGE:")
     print("-" * 60)
     print(
-        
+
         """
     With text extraction, we'd have:
     "South $1.8M $1.5M -17%"
@@ -261,6 +261,158 @@ def demo_vision_llm_analysis():
     - Any trend lines or charts supporting the analysis
     """
     )
+
+# ============================================================
+# COLPALI IMPLEMENTATION CODE
+# ============================================================
+
+
+def show_colpali_implementation():
+    """
+    Show how to implement ColPali-based multimodal RAG.
+    """
+
+    print("\n" + "=" * 60)
+    print("COLPALI IMPLEMENTATION")
+    print("=" * 60)
+
+    implementation = '''
+    # Installation (requires GPU for optimal performance)
+    # pip install colpali-engine pdf2image pillow
+
+    from colpali_engine import ColPali
+    from pdf2image import convert_from_path
+    import torch
+
+    # 1. INITIALIZE COLPALI
+    # ─────────────────────────────────────────────────────────────
+    model = ColPali.from_pretrained(
+        "vidore/colpali-v1.2",
+        torch_dtype=torch.bfloat16,
+        device_map="cuda"  # Requires GPU
+    )
+    processor = model.processor
+
+    # 2. CONVERT PDF TO IMAGES
+    # ─────────────────────────────────────────────────────────────
+    def pdf_to_images(pdf_path: str) -> list:
+        """Convert each PDF page to an image."""
+        images = convert_from_path(pdf_path, dpi=150)
+        return images
+
+    # 3. CREATE IMAGE EMBEDDINGS
+    # ─────────────────────────────────────────────────────────────
+    def embed_document_images(images: list) -> list:
+        """Create ColPali embeddings for each page image."""
+        embeddings = []
+        for image in images:
+            inputs = processor(images=image, return_tensors="pt")
+            inputs = {k: v.to(model.device) for k, v in inputs.items()}
+
+            with torch.no_grad():
+                embedding = model(**inputs).last_hidden_state.mean(dim=1)
+
+            embeddings.append(embedding.cpu().numpy())
+        return embeddings
+
+    # 4. EMBED QUERY
+    # ─────────────────────────────────────────────────────────────
+    def embed_query(query: str):
+        """Create ColPali embedding for text query."""
+        inputs = processor(text=query, return_tensors="pt")
+        inputs = {k: v.to(model.device) for k, v in inputs.items()}
+
+        with torch.no_grad():
+            embedding = model(**inputs).last_hidden_state.mean(dim=1)
+
+        return embedding.cpu().numpy()
+
+    # 5. SEARCH AND RETRIEVE
+    # ─────────────────────────────────────────────────────────────
+    def search_documents(query: str, document_embeddings: list, images: list, k: int = 3):
+        """Find most relevant page images for the query."""
+        query_embedding = embed_query(query)
+
+        # Calculate similarities
+        similarities = []
+        for i, doc_emb in enumerate(document_embeddings):
+            sim = np.dot(query_embedding.flatten(), doc_emb.flatten())
+            similarities.append((i, sim))
+
+        # Sort by similarity
+        similarities.sort(key=lambda x: x[1], reverse=True)
+
+        # Return top-k page images
+        results = []
+        for idx, score in similarities[:k]:
+            results.append({
+                "page_number": idx + 1,
+                "score": score,
+                "image": images[idx]
+            })
+        return results
+
+    # 6. ANSWER WITH VISION LLM
+    # ─────────────────────────────────────────────────────────────
+    def answer_with_vision(query: str, page_images: list):
+    
+        """Send retrieved page images to GPT-4V for analysis."""
+        import base64
+        from io import BytesIO
+
+        # Convert PIL images to base64
+        image_contents = []
+        for result in page_images:
+            buffered = BytesIO()
+            result["image"].save(buffered, format="PNG")
+            img_str = base64.b64encode(buffered.getvalue()).decode()
+
+            image_contents.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:image/png;base64,{img_str}"}
+            })
+
+        # Call GPT-4V
+        from openai import OpenAI
+        client = OpenAI()
+
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": f"Based on these document pages, answer: {query}"},
+                        *image_contents
+                    ]
+                }
+            ]
+        )
+
+        return response.choices[0].message.content
+
+    # FULL PIPELINE
+    # ─────────────────────────────────────────────────────────────
+    def multimodal_rag_query(pdf_path: str, query: str):
+        """Complete multimodal RAG pipeline."""
+        # 1. Convert PDF to images
+        images = pdf_to_images(pdf_path)
+
+        # 2. Create embeddings (do once, store in vector DB)
+        embeddings = embed_document_images(images)
+
+        # 3. Search for relevant pages
+        results = search_documents(query, embeddings, images, k=3)
+
+        # 4. Answer with vision LLM
+        answer = answer_with_vision(query, results)
+
+        return answer
+    '''
+
+    print(implementation)
+
+
 
 
 
