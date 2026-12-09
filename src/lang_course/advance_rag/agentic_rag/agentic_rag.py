@@ -18,13 +18,13 @@ import os
 from typing import TypedDict, Annotated, Literal
 from operator import add
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from langchain_chroma import Chroma
 from langchain_chroma import Chroma
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.documents import Document
 
 from langgraph.graph import StateGraph, END
+
+from lang_course.common.llm import get_embeddings, get_model
 
 load_dotenv()
 
@@ -53,7 +53,7 @@ class RAGState(TypedDict):
 def create_sample_vectorstore():
     """Create a vector store with sample documents for the demo."""
 
-    embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+    embeddings = get_embeddings()  # EMBEDDING_MODEL in .env, e.g. google_genai:gemini-embedding-001
 
     documents = [
         Document(
@@ -145,7 +145,7 @@ def grade_documents(state: RAGState) -> dict:
 
     print(f"\n[GRADE] Evaluating {len(documents)} documents for relevance...")
 
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = get_model(temperature=0)
 
     grading_prompt = ChatPromptTemplate.from_messages(
         [
@@ -185,7 +185,7 @@ def grade_documents(state: RAGState) -> dict:
         result = chain.invoke({"query": query, "document": doc.page_content})
 
         try:
-            score = float(result.content.strip())
+            score = float(result.text.strip())
         except ValueError:
             score = 0.5  # Default if parsing fails
 
@@ -212,7 +212,7 @@ def rewrite_query(state: RAGState) -> dict:
 
     print(f"\n[REWRITE] Attempt {retry_count + 1}: Improving query...")
 
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
+    llm = get_model(temperature=0.3)
 
     rewrite_prompt = ChatPromptTemplate.from_messages(
         [
@@ -243,7 +243,7 @@ def rewrite_query(state: RAGState) -> dict:
 
     chain = rewrite_prompt | llm
     result = chain.invoke({"query": query})
-    rewritten = result.content.strip()
+    rewritten = result.text.strip()
 
     print(f"[REWRITE] Original: '{query}'")
     print(f"[REWRITE] Rewritten: '{rewritten}'")
@@ -261,7 +261,7 @@ def generate_answer(state: RAGState) -> dict:
 
     print(f"\n[GENERATE] Creating answer from {len(documents)} documents...")
 
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = get_model(temperature=0)
 
     # Format documents
     context = "\n\n".join(
@@ -300,7 +300,7 @@ def generate_answer(state: RAGState) -> dict:
 
     print(f"[GENERATE] Answer generated")
 
-    return {"generation": result.content}
+    return {"generation": result.text}
 
 
 def generate_fallback(state: RAGState) -> dict:

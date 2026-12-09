@@ -17,9 +17,10 @@ This lesson introduces the concepts. For full implementation,
 
 import os
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 import networkx as nx
+
+from lang_course.common.llm import get_model
 
 load_dotenv()
 
@@ -206,7 +207,7 @@ def extract_entities_with_llm(text: str) -> dict:
     print("LLM-BASED ENTITY EXTRACTION")
     print("=" * 60)
 
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = get_model(temperature=0)  # MODEL in .env, e.g. google_genai:gemini-3.5-flash-lite
 
     extraction_prompt = ChatPromptTemplate.from_messages(
         [
@@ -256,9 +257,9 @@ def extract_entities_with_llm(text: str) -> dict:
 
     print(f"\nExtracted knowledge graph elements:")
     print("-" * 60)
-    print(result.content)
+    print(result.text)
 
-    return result.content
+    return result.text
 
 # GRAPHRAG ARCHITECTURE
 
@@ -363,7 +364,7 @@ def show_implementation_options():
     graph = Neo4jGraph(url="bolt://localhost:7687")
 
     chain = GraphCypherQAChain.from_llm(
-        llm=ChatOpenAI(),
+        llm=get_model(),  # Gemini, from lang_course.common.llm
         graph=graph,
         verbose=True
     )

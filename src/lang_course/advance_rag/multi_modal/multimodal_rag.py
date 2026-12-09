@@ -21,8 +21,9 @@ import os
 import base64
 from pathlib import Path
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
+
+from lang_course.common.llm import get_model
 
 load_dotenv()
 
@@ -108,7 +109,7 @@ def explain_colpali_approach():
     TRADITIONAL RAG PIPELINE:
     ┌─────────┐    ┌──────────────┐    ┌─────────────┐    ┌───────────┐
     │   PDF   │───▶│ Extract Text │───▶│ Chunk Text  │───▶│ Embed     │
-    │         │    │ (PyPDF)      │    │             │    │ (OpenAI)  │
+    │         │    │ (PyPDF)      │    │             │    │ (Gemini)  │
     └─────────┘    └──────────────┘    └─────────────┘    └───────────┘
                           │
                     . INFORMATION LOST HERE
@@ -162,7 +163,7 @@ def explain_colpali_approach():
 
 def demo_vision_llm_analysis():
     """
-    Demonstrate using GPT-4V to analyze a document with visual elements.
+    Demonstrate using a vision LLM (Gemini) to analyze a document with visual elements.
 
     Note: This demo uses a text description since we don't have actual
     PDF images. In production, you'd send the actual page image.
@@ -175,14 +176,14 @@ def demo_vision_llm_analysis():
     # In a real implementation, you would:
     # 1. Convert PDF page to image
     # 2. Encode image as base64
-    # 3. Send to GPT-4V with the query
+    # 3. Send to Gemini (vision-capable) with the query
 
     # For this demo, we'll simulate the process
-    llm = ChatOpenAI(model="gpt-4o", temperature=0)  # GPT-4o has vision
+    llm = get_model(temperature=0)  # Gemini models accept images as well as text
 
     # Simulated document description (in real use, this would be an image)
     document_description = """
-    [This is a description of a PDF page image that would be sent to GPT-4V]
+    [This is a description of a PDF page image that would be sent to a vision LLM]
 
     The page contains a financial report with:
     - A table titled "Q1 2025 Sales by Region"
@@ -243,7 +244,7 @@ def demo_vision_llm_analysis():
 
     print("\nVision LLM Response:")
     print("-" * 60)
-    print(response.content)
+    print(response.text)
 
     print("\n" + "-" * 60)
     print("KEY ADVANTAGE:")
@@ -356,7 +357,7 @@ def show_colpali_implementation():
     # ─────────────────────────────────────────────────────────────
     def answer_with_vision(query: str, page_images: list):
     
-        """Send retrieved page images to GPT-4V for analysis."""
+        """Send retrieved page images to Gemini (vision) for analysis."""
         import base64
         from io import BytesIO
 
@@ -372,24 +373,19 @@ def show_colpali_implementation():
                 "image_url": {"url": f"data:image/png;base64,{img_str}"}
             })
 
-        # Call GPT-4V
-        from openai import OpenAI
-        client = OpenAI()
+        # Call Gemini (free tier works with a GOOGLE_API_KEY)
+        from langchain_core.messages import HumanMessage
+        from lang_course.common.llm import get_model
 
-        response = client.chat.completions.create(
-            model="gpt-4o",
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": f"Based on these document pages, answer: {query}"},
-                        *image_contents
-                    ]
-                }
-            ]
-        )
+        llm = get_model()  # e.g. google_genai:gemini-3.5-flash-lite
+        response = llm.invoke([
+            HumanMessage(content=[
+                {"type": "text", "text": f"Based on these document pages, answer: {query}"},
+                *image_contents
+            ])
+        ])
 
-        return response.choices[0].message.content
+        return response.text
 
     # FULL PIPELINE
     # ─────────────────────────────────────────────────────────────
@@ -512,7 +508,7 @@ if __name__ == "__main__":
         """
     1. Text extraction loses tables, charts, and diagrams
     2. ColPali embeds document IMAGES, not extracted text
-    3. Vision LLMs (GPT-4o, Claude) can "see" the documents
+    3. Vision LLMs (Gemini, GPT-4o, Claude) can "see" the documents
     4. Best for: financial reports, technical docs, anything visual
     5. Trade-off: ~10x more expensive, but preserves information
     6. The future: documents are images, not text
@@ -521,7 +517,7 @@ if __name__ == "__main__":
     . GPU for ColPali embeddings (or use cloud GPU)
     . pdf2image for PDF → image conversion
     . Vector DB that supports image embeddings
-    . GPT-4o or Claude for vision-based answering
+    . Gemini (free tier), GPT-4o or Claude for vision-based answering
     . Fallback to text RAG for plain documents
     
     """
