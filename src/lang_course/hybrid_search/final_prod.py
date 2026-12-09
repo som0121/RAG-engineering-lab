@@ -1,6 +1,6 @@
 from langchain_community.retrievers import BM25Retriever
 from langchain_core.documents import Document
-from langchain_openai import OpenAIEmbeddings
+from lang_course.common.llm import get_embeddings
 from langchain_chroma import Chroma
 from typing import List
 
@@ -70,9 +70,7 @@ class HybridRetriever:
         self.vector_weight = 1 - bm25_weight
         self.documents = list(documents)
 
-        self.embeddings = OpenAIEmbeddings(
-            model="text-embedding-3-small"
-        )
+        self.embeddings = get_embeddings()
 
         self.vector = Chroma.from_documents(
             documents=self.documents,

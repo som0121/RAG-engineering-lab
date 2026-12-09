@@ -1,15 +1,15 @@
 # Hybrid search = keyword search (BM25) + semantic search (embeddings)
-# Dependencies: langchain-classic, langchain-openai, langchain-chroma, rank-bm25
+# Dependencies: langchain-classic, langchain-google-genai, langchain-chroma, rank-bm25
 from langchain_classic.retrievers import EnsembleRetriever
 from langchain_community.retrievers import BM25Retriever
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
-from langchain_openai import OpenAIEmbeddings
+from lang_course.common.llm import get_embeddings
 from dotenv import load_dotenv
 
 load_dotenv()
 
-embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+embeddings = get_embeddings()
 
 
 documents = [
@@ -59,7 +59,7 @@ print(f'Loaded {len(documents)} documents')
 
 #Create embeddings and vector store 
 
-embeddings = OpenAIEmbeddings(model= 'text-embedding-3-small')
+embeddings = get_embeddings()
 
 vectorstore = Chroma.from_documents(
    documents,
@@ -148,7 +148,7 @@ for query in test_queries:
     bm25_results = test_query(query, 'BM25', bm25_retriever)
 
     #Hybrid
-    hybrid_results = test_query(query, 'HYBRID', EnsembleRetriever)
+    hybrid_results = test_query(query, 'HYBRID', hybrid_retriever)
     
     
 if __name__ == "__main__":

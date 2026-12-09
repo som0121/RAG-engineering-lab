@@ -1,13 +1,13 @@
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_experimental.text_splitter import SemanticChunker
-from langchain_openai import OpenAIEmbeddings
+from lang_course.common.llm import get_embeddings
 from langchain_chroma import Chroma
 from dotenv import load_dotenv
 import os
 load_dotenv()
 
-embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+embeddings = get_embeddings()
 
 #Sample document with distinct topics
 

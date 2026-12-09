@@ -10,8 +10,8 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
 def get_model(name: str | None = None, **kwargs):
-    """Chat model from MODEL in .env, e.g. "openrouter:anthropic/claude-haiku-5.5"."""
-    name = name or os.getenv("MODEL", "openrouter:anthropic/claude-haiku-5.5")
+    """Chat model from MODEL in .env, e.g. "google_genai:gemini-3.5-flash-lite" or "openrouter:anthropic/claude-haiku-5.5"."""
+    name = name or os.getenv("MODEL", "google_genai:gemini-3.5-flash-lite")
     if name.startswith("openrouter:"):
         return init_chat_model(
             name.removeprefix("openrouter:"),
@@ -24,8 +24,8 @@ def get_model(name: str | None = None, **kwargs):
 
 
 def get_embeddings(name: str | None = None):
-    """Embedding model from EMBEDDING_MODEL in .env, e.g. "openrouter:openai/text-embedding-3-small"."""
-    name = name or os.getenv("EMBEDDING_MODEL", "openrouter:openai/text-embedding-3-small")
+    """Embedding model from EMBEDDING_MODEL in .env, e.g. "google_genai:gemini-embedding-001" or "openrouter:openai/text-embedding-3-small"."""
+    name = name or os.getenv("EMBEDDING_MODEL", "google_genai:gemini-embedding-001")
     if name.startswith("openrouter:"):
         return init_embeddings(
             name.removeprefix("openrouter:"),

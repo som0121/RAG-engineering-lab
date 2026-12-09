@@ -11,13 +11,13 @@ from langchain_community.retrievers import BM25Retriever
 from langchain_classic.retrievers import ParentDocumentRetriever
 from langchain_classic.storage import InMemoryStore
 from langchain_chroma import Chroma
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
 from dotenv import load_dotenv
+from lang_course.common.llm import get_embeddings, get_model
 import logging
 
 load_dotenv()
@@ -173,7 +173,7 @@ def create_base_vectorstore():
     """Create a basic vector store for demos."""
     return Chroma.from_documents(
         documents=TECH_DOCS,
-        embedding=OpenAIEmbeddings(model="text-embedding-3-small"),
+        embedding=get_embeddings(),
     )
 
 
@@ -186,7 +186,7 @@ def demo_multi_query_retriever():
     print("=" * 60)
 
     vectorstore = create_base_vectorstore()
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)
+    llm = get_model(temperature=0.3)
 
     # Create multi-query retriever
     retriever = MultiQueryRetriever.from_llm(
@@ -217,7 +217,7 @@ def demo_contextual_compression():
     print("=" * 60)
 
     vectorstore = create_base_vectorstore()
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = get_model(temperature=0)
 
     # Create compressor
     compressor = LLMChainExtractor.from_llm(llm)
@@ -350,7 +350,7 @@ LangSmith provides observability for LangChain/LangGraph applications, offering 
     # Storage
     vectorstore = Chroma(
         collection_name="parent_child_demo",
-        embedding_function=OpenAIEmbeddings(model="text-embedding-3-small"),
+        embedding_function=get_embeddings(),
     )
     store = InMemoryStore()
 

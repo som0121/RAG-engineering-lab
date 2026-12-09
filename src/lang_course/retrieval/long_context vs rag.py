@@ -2,18 +2,19 @@ import os
 import time
 import tiktoken
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_chroma import Chroma
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.documents import Document
 
 load_dotenv()
 
+from lang_course.common.llm import get_embeddings, get_model
+
 # ============================================================
 # COST COMPARISON: Long Context vs RAG
 # ============================================================
 
-llm = ChatOpenAI(model="gpt-5.4-nano", temperature=0)
+llm = get_model(temperature=0)  # MODEL in .env, e.g. google_genai:gemini-3.5-flash-lite
 
 
 def calculate_costs():
@@ -258,7 +259,7 @@ def demo_hybrid_approach():
 
     # Step 1: Create vector store for RAG retrieval
     print("\nStep 1: Creating vector store...")
-    embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+    embeddings = get_embeddings()
     vectorstore = Chroma.from_documents(
         documents=documents, embedding=embeddings, collection_name="hybrid_demo"
     )
@@ -280,7 +281,6 @@ def demo_hybrid_approach():
 
     # Step 5: Generate detailed answer with full context
     print("\nStep 4: Generating detailed answer with full document context...")
-    # llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
     prompt = ChatPromptTemplate.from_messages(
         [
@@ -301,7 +301,7 @@ def demo_hybrid_approach():
     response = chain.invoke({"document": full_doc, "query": query})
 
     print("\nAnswer:")
-    print(response.content)
+    print(response.text)
 
     # Cleanup
     vectorstore.delete_collection()

@@ -4,7 +4,6 @@ Production monitoring for Langchain/Langgraph
 
 """
 import os
-from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langsmith import traceable
@@ -12,6 +11,8 @@ from langsmith.run_trees import RunTree
 from dotenv import load_dotenv
 
 load_dotenv()
+
+from lang_course.common.llm import get_model
 
 #Enable tracing
 os.environ["LANGSMITH_TRACING"] = "true"
@@ -21,7 +22,7 @@ def demo_basic_tracing():
 
     """Basic Langsmith tracing"""
 
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = get_model(temperature=0)
 
     prompt = ChatPromptTemplate.from_template(
 
@@ -44,9 +45,7 @@ def demo_basic_tracing():
 def demo_named_runs():
     """Name your runs for easier identification"""
 
-    llm = ChatOpenAI(model = "gpt-4o-mini", temperature=0)
-
-    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    llm = get_model(temperature=0)
 
     prompt = ChatPromptTemplate.from_template("Summarize: {text}")
 
@@ -63,12 +62,12 @@ def demo_trace_with_metadata(user_id:str, request_type:str):
 
     """Add metadata to traces for filtering."""
 
-    llm = ChatOpenAI(model= "gpt-4o-mini", temperature=0)
+    llm = get_model(temperature=0)
 
     #Metadata is automatically captured
     result = llm.invoke(f"Hello from user{user_id}")
 
-    return result.content
+    return result.text
 
 if __name__ == "__main__":
     demo_basic_tracing()

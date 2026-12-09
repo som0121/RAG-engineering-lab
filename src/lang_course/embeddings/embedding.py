@@ -1,10 +1,10 @@
-from langchain_openai.embeddings import OpenAIEmbeddings
+from lang_course.common.llm import get_embeddings
 from dotenv import load_dotenv
 import numpy as np
 
 load_dotenv()
 
-embeddings = OpenAIEmbeddings(model = "text-embedding-3-small")
+embeddings = get_embeddings()
 
 def basic_embeddings():
 
@@ -51,7 +51,7 @@ def similarity_search():
     def cosine_similarity(vec1,vec2):
         return np.dot(vec1, vec2) / (np.linalg.norm(vec1) * np.linalg.norm(vec2))
 
-    similarities = [cosine_similarity(query_vector, doc_vector) for doc_vec in doc_vector]
+    similarities = [cosine_similarity(query_vector, doc_vec) for doc_vec in doc_vector]
 
     # rank documents by similarity
 
@@ -61,7 +61,7 @@ def similarity_search():
     print("Ranked by similarity:")
 
     for doc, score in ranked_docs:
-        print(f"{score:. 4f}: {doc}")
+        print(f"{score:.4f}: {doc}")
 
 if __name__ == "__main__":
     basic_embeddings()

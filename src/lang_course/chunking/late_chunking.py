@@ -15,7 +15,7 @@ Result: 10-12% accuracy improvement on retrieval tasks.
 import os
 import numpy as np
 from dotenv import load_dotenv
-from langchain_openai import OpenAIEmbeddings
+from lang_course.common.llm import get_embeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 load_dotenv()
@@ -105,7 +105,7 @@ def visualize_chunking_approaches():
 
 def simulate_late_chunking():
     """
-    Simulate late chunking concept using OpenAI embeddings.
+    Simulate late chunking concept using Gemini embeddings (EMBEDDING_MODEL in .env).
 
     Note: True late chunking requires access to token-level embeddings
     from models like Jina or specialized embedding models. This demo
@@ -120,7 +120,7 @@ def simulate_late_chunking():
     print("LATE CHUNKING SIMULATION")
     print("=" * 60)
 
-    embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
+    embeddings = get_embeddings()
 
     # Full document
     document = """

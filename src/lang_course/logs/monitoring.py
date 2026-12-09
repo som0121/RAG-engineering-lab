@@ -206,7 +206,7 @@ class InstrumentedLLM:
                 [HumanMessage(content=query)]
             )
 
-            result = response.content
+            result = response.text
 
             # Estimate tokens from whitespace-separated words.
             # This is only a rough estimate, not actual token usage.
