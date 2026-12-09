@@ -3,9 +3,12 @@
 A hands-on LangChain / LangGraph lab: step-by-step lessons for building
 Retrieval-Augmented Generation (RAG) systems, and a production-style FastAPI
 service that puts the patterns together (model fallback, caching, security,
-structured logging, metrics and LangSmith tracing).
+structured logging, metrics and LangSmith tracing). The lessons go from loaders,
+chunking and embeddings up to hybrid search, contextual retrieval, and agentic,
+graph and multimodal RAG.
 
-The default LLM provider is **Google Gemini**, on the low-cost **"lite"** model tier.
+Everything runs on **Google Gemini** with a **free** Google AI Studio API key: chat uses the
+low-cost **"lite"** tier and embeddings use `gemini-embedding-001`. No OpenAI key is needed.
 
 ---
 
@@ -17,6 +20,7 @@ The default LLM provider is **Google Gemini**, on the low-cost **"lite"** model 
 - [Configuration](#configuration)
 - [Lessons (`src/lang_course/`)](#lessons-srclang_course)
 - [Production API (`src/lang_course/project/`)](#production-api-srclang_courseproject)
+- [Deployment (Docker / Render)](#deployment-docker--render)
 - [Testing](#testing)
 - [Model and cost policy](#model-and-cost-policy)
 - [Security notes](#security-notes)
@@ -31,11 +35,13 @@ The default LLM provider is **Google Gemini**, on the low-cost **"lite"** model 
 |-----------------|-----------------------------------------------------------------------|
 | Language        | Python 3.12, managed with [uv](https://docs.astral.sh/uv/)            |
 | LLM framework   | LangChain 1.x, LangGraph, LangChain Classic / Community / Experimental |
-| Models          | Google Gemini (`langchain-google-genai`); OpenAI / OpenRouter optional |
+| Models          | Google Gemini (`langchain-google-genai`), free tier; OpenAI / OpenRouter optional |
 | Vector stores   | Chroma, FAISS, PostgreSQL pgvector (Supabase)                         |
-| Retrieval       | Dense vectors, BM25 (`rank-bm25`), hybrid / ensemble retrievers       |
+| Retrieval       | Dense vectors, BM25 (`rank-bm25`), hybrid / ensemble retrievers, contextual retrieval |
+| Agentic / graph | LangGraph `StateGraph` (agentic RAG), NetworkX knowledge graphs (graph RAG) |
 | API             | FastAPI, Uvicorn, SlowAPI (rate limiting), Pydantic Settings          |
 | Observability   | LangSmith tracing, JSON structured logs, in-process metrics           |
+| Deployment      | Docker, Docker Compose, Render blueprint                              |
 | Testing         | pytest, unittest                                                      |
 
 ---
@@ -47,7 +53,7 @@ Lang-course/
 ├── Docs/
 │   └── RAG.pdf                     Sample PDF used by the document-loader lesson
 ├── src/lang_course/                Lesson package (run with `python -m lang_course.<folder>.<file>`)
-│   ├── __init__.py
+│   ├── __init__.py                 Switches console output to UTF-8 (Windows) for every lesson
 │   ├── common/
 │   │   └── llm.py                  Shared get_model() / get_embeddings() helpers (read MODEL / EMBEDDING_MODEL)
 │   ├── setup_check/
@@ -58,6 +64,7 @@ Lang-course/
 │   │   └── text_spliters.py        Text splitters, chunk size and chunk overlap
 │   ├── chunking/
 │   │   ├── semantic_chunking.py    Embedding-based semantic chunking
+│   │   ├── late_chunking.py        Early vs late chunking: keeping document context in chunk embeddings
 │   │   └── advanced_rag.py         Multi-query, contextual compression, ensemble, parent-document retrieval
 │   ├── embeddings/
 │   │   └── embedding.py            Embedding basics, batching, cosine similarity
@@ -78,9 +85,19 @@ Lang-course/
 │   ├── supabase/
 │   │   ├── supabase_connection.py  Connect to Supabase Postgres + pgvector
 │   │   └── production_example.py   RAGService on pgvector with Gemini
+│   ├── retrieval/
+│   │   ├── contextual_retrieval.py Contextual retrieval: LLM-written context prepended to each chunk
+│   │   └── long_context_vs_rag.py  Cost of long-context prompting vs RAG, and a hybrid of both
+│   ├── advance_rag/
+│   │   ├── agentic_rag/
+│   │   │   └── agentic_rag.py      LangGraph loop: retrieve → grade → rewrite query → generate / fallback
+│   │   ├── graph_rag/
+│   │   │   └── graph_rag.py        Knowledge graph (NetworkX), multi-hop queries, LLM entity extraction
+│   │   └── multi_modal/
+│   │       └── multimodal_rag.py   Vision-LLM document analysis and ColPali image-embedding pipeline
 │   └── project/                    Production FastAPI service (its own uv project, see below)
 │       ├── app/
-│       │   ├── main.py             FastAPI app, lifespan, rate limiting, /chat /health /metrics routes
+│       │   ├── main.py             FastAPI app, lifespan, rate limiting, /chat /health /metrics /cache/stats
 │       │   ├── config.py           Pydantic Settings, loaded from .env
 │       │   ├── agent.py            LangGraph agent: primary → fallback → graceful error
 │       │   ├── cache.py            TTL response cache (SHA-256 keys)
@@ -88,14 +105,30 @@ Lang-course/
 │       │   ├── monitoring.py       JSON logger + MetricsCollector
 │       │   └── models.py           Request / response schemas
 │       ├── tests/                  pytest suite + manual demos
+│       ├── Dockerfile              API image (python:3.12-slim + uv, non-root, /health check)
+│       ├── compose.yaml            `docker compose up` for local runs
+│       ├── render.yaml             Render blueprint (free web service)
+│       ├── README.Docker.md        Docker build / run / rebuild guide
+│       ├── commands.txt            PowerShell commands for trying every endpoint by hand
+│       ├── .dockerignore
+│       ├── .gitignore
 │       ├── .env.example            Template for the service's .env
+│       ├── .python-version
 │       ├── pyproject.toml          Service dependencies
 │       └── uv.lock
 ├── .vscode/settings.json           Lets Pylance resolve the service's `app.*` imports
+├── Dockerfile                      Same API image, built from the repo root (for hosts with no root-dir setting)
+├── .dockerignore                   Keeps lessons, .venv and .env files out of the root build
 ├── .env.example                    Template for the lessons' .env
+├── .gitignore                      Ignores .venv, __pycache__ and every .env
+├── .python-version                 3.12
+├── README.md                       This file
 ├── pyproject.toml                  Lesson dependencies
 └── uv.lock
 ```
+
+`project/main.py`, `project/readme.md` and `project/tests/test_api.py` are empty placeholders
+(see [Known issues](#known-issues-and-roadmap)).
 
 The repo contains **two separate uv projects**, each with its own virtual environment and `.env`:
 
@@ -182,27 +215,40 @@ Run each lesson from the repo root:
 uv run python -m lang_course.<folder>.<file>      # e.g. lang_course.pipeline.rag
 ```
 
-| # | Module | What it covers | Provider |
-|---|--------|----------------|----------|
-| 1 | `setup_check.check_models` | Checks that your keys and models respond | `MODEL` (+ optional OpenAI / Anthropic) |
+Every lesson runs on the free Gemini key. **Chat** means `MODEL` and **Embeddings** means
+`EMBEDDING_MODEL`, both read through `common/llm.py`. **Gemini (fixed)** lessons name the Gemini
+model in their own code.
+
+| # | Module | What it covers | Models |
+|---|--------|----------------|--------|
+| 1 | `setup_check.check_models` | Checks that your chat and embedding models respond (OpenAI / Claude checks are skipped without their keys) | Chat + Embeddings |
 | 2 | `document_loaders.loaders` | `TextLoader`, `PyPDFLoader` on `Docs/RAG.pdf` | — |
 | 3 | `debug.text_spliters` | Recursive splitting, chunk size, why overlap matters | — |
-| 4 | `embeddings.embedding` | Single and batch embeddings, cosine similarity | OpenAI |
-| 5 | `caching.embeddings` | Gemini embeddings, similarity search, `CacheBackedEmbeddings` | Gemini |
-| 6 | `vector_db.app` | Chroma and FAISS, scored search, metadata filters | `EMBEDDING_MODEL` |
-| 7 | `chunking.semantic_chunking` | `SemanticChunker` compared with fixed-size chunks | OpenAI |
-| 8 | `pipeline.rag` | Full RAG chain (LCEL), answers with source citations | `MODEL` + `EMBEDDING_MODEL` |
-| 9 | `chunking.advanced_rag` | Multi-query, contextual compression, ensemble, parent-document retrievers | OpenAI |
-| 10 | `hybrid_search.hybrid_search` | BM25 + vector `EnsembleRetriever` | OpenAI |
-| 11 | `hybrid_search.final_prod` | Reusable `HybridRetriever` class | OpenAI |
-| 12 | `hybrid_search.cost_optimizing` | Model routing, semantic cache, token budgets | OpenAI |
-| 13 | `langsmith.langsmith_setup` | Tracing, named runs, metadata and tags | OpenAI |
-| 14 | `logs.monitoring` | JSON logs, metrics, an instrumented LLM wrapper | Gemini |
-| 15 | `supabase.supabase_connection` | Connect to Supabase and check pgvector | Gemini embeddings |
-| 16 | `supabase.production_example` | `RAGService`: ingest, retrieve with a score threshold, answer | Gemini |
+| 4 | `embeddings.embedding` | Single and batch embeddings, cosine similarity ranking | Embeddings |
+| 5 | `caching.embeddings` | Similarity search, `CacheBackedEmbeddings` | Gemini (fixed) |
+| 6 | `vector_db.app` | Chroma and FAISS, scored search, metadata filters | Embeddings |
+| 7 | `chunking.semantic_chunking` | `SemanticChunker` compared with fixed-size chunks | Embeddings |
+| 8 | `chunking.late_chunking` | Early vs late chunking, similarity with and without document context | Embeddings |
+| 9 | `pipeline.rag` | Full RAG chain (LCEL), answers with source citations | Chat + Embeddings |
+| 10 | `chunking.advanced_rag` | Multi-query, contextual compression, ensemble, parent-document retrievers | Chat + Embeddings |
+| 11 | `hybrid_search.hybrid_search` | BM25 vs vector vs hybrid `EnsembleRetriever` | Embeddings |
+| 12 | `hybrid_search.final_prod` | Reusable `HybridRetriever` class (weighted RRF) | Embeddings |
+| 13 | `hybrid_search.cost_optimizing` | Model routing (`gemini-3.5-flash-lite` → `gemini-3.5-flash`), caching, token budgets | Chat |
+| 14 | `langsmith.langsmith_setup` | Tracing, named runs, metadata and tags | Chat |
+| 15 | `logs.monitoring` | JSON logs, metrics, an instrumented LLM + embeddings wrapper | Gemini (fixed) |
+| 16 | `supabase.supabase_connection` | Connect to Supabase and check pgvector | Gemini (fixed) |
+| 17 | `supabase.production_example` | `RAGService`: ingest, retrieve with a score threshold, answer | Gemini (fixed) |
+| 18 | `retrieval.contextual_retrieval` | Contextual retrieval: add LLM-written context to chunks before embedding | Gemini (fixed) |
+| 19 | `retrieval.long_context_vs_rag` | Token cost of long context vs RAG, plus a retrieve-then-load-full-doc hybrid | Chat + Embeddings |
+| 20 | `advance_rag.agentic_rag.agentic_rag` | LangGraph agentic RAG: grade documents, rewrite the query, retry, fall back | Chat + Embeddings |
+| 21 | `advance_rag.graph_rag.graph_rag` | Knowledge graphs, multi-hop questions, LLM entity / relationship extraction | Chat |
+| 22 | `advance_rag.multi_modal.multimodal_rag` | Why text extraction fails on tables and charts, vision-LLM answers, ColPali pipeline | Chat (vision) |
 
-Lessons marked **OpenAI** hard-code `ChatOpenAI` / `OpenAIEmbeddings` and need an `OPENAI_API_KEY`
-with credit. See [Known issues](#known-issues-and-roadmap).
+The ColPali code in lesson 22 is printed as a reference implementation, not run: it needs a GPU and
+`colpali-engine`. Its answering step sends page images to Gemini.
+
+On the free tier, `gemini-embedding-001` allows **100 embedding requests per minute**. Running many
+lessons back to back can hit it (`429 RESOURCE_EXHAUSTED`); wait about 30 seconds and rerun.
 
 ---
 
@@ -286,6 +332,7 @@ Interactive API docs are served at `http://127.0.0.1:8000/docs`.
 | `POST` | `/chat` | yes (`RATE_LIMIT`, per client IP) | `ChatResponse` |
 | `GET` | `/health` | no | `HealthResponse`: environment plus the status of the agent, cache (with hit/miss stats) and security pipeline |
 | `GET` | `/metrics` | no | `MetricsResponse`: totals, error rate, average latency, token estimates, cache hit rate |
+| `GET` | `/cache/stats` | no | Response cache `hits`, `misses`, `hit_rate` and `cached_entries` |
 
 **`POST /chat`**
 
@@ -320,6 +367,35 @@ estimated at about 1.3 tokens per word.
 | `429` | Client exceeded `RATE_LIMIT` | `ErrorResponse`: `{"error": "Rate limit exceeded", "detail": "Too many requests: 20 per 1 minute. ..."}` |
 | `500` | Agent invocation or any other unhandled error | `{"detail": ...}` or `ErrorResponse`, never a stack trace |
 
+`src/lang_course/project/commands.txt` has PowerShell commands that exercise every endpoint, including
+PII masking, prompt-injection blocking, input validation and the rate limit.
+
+---
+
+## Deployment (Docker / Render)
+
+The API ships as one Docker image: `python:3.12-slim` with `uv`, runtime dependencies only,
+run by uvicorn as a non-root user, with a health check on `/health`. The container reads its
+settings from `.env`, which is never copied into the image.
+
+```bash
+cd src/lang_course/project
+docker compose up --build -d     # build and start on http://localhost:8000
+docker compose ps                # "healthy" about 20 s after start
+docker compose down
+```
+
+See [`README.Docker.md`](src/lang_course/project/README.Docker.md) for logs, rebuilds and what's in the image.
+
+| File | Build context | Use it when |
+|------|---------------|-------------|
+| `src/lang_course/project/Dockerfile` | `src/lang_course/project/` | Local `docker compose`, and Render via `render.yaml` |
+| `Dockerfile` (repo root) | repo root | A host that always builds from the repo root. Same image; keep the two in sync |
+
+**Render:** New → Blueprint → this repo, with Blueprint Path `src/lang_course/project/render.yaml`.
+It deploys a free web service that redeploys only when `src/lang_course/project/**` changes. Set
+`GOOGLE_API_KEY` and `LANGSMITH_API_KEY` in the Render dashboard; never commit them.
+
 ---
 
 ## Testing
@@ -344,10 +420,16 @@ The agent tests mock the LLMs, so they run offline and need no API key.
 
 ## Model and cost policy
 
-- **Gemini only, lite tier.** Chat uses `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the fallback.
-  Embeddings use `gemini-embedding-001`.
+- **Gemini only, free tier.** Chat uses `gemini-3.5-flash-lite`; the API falls back to `gemini-3.1-flash-lite`.
+  Embeddings use `gemini-embedding-001`. The only exception is the "expensive" model in the
+  `cost_optimizing` routing demo, `gemini-3.5-flash`, which is also on the free tier.
 - One provider key per environment (`GOOGLE_API_KEY`). There are no OpenAI, OpenRouter or Anthropic keys in the default setup.
-- To change models, edit `PRIMARY_MODEL` / `FALLBACK_MODEL` or `MODEL` in the relevant `.env`, not the code.
+- `common/llm.py` falls back to the same Gemini models if `MODEL` / `EMBEDDING_MODEL` are missing from `.env`.
+- To change models, edit `PRIMARY_MODEL` / `FALLBACK_MODEL` or `MODEL` / `EMBEDDING_MODEL` in the relevant `.env`, not the code.
+- Lesson code reads replies with `.text`, not `.content`: Gemini can return a list of content blocks,
+  and `.text` always gives a plain string.
+- The lite Gemini models use fixed sampling settings, so they ignore `temperature` and log a
+  harmless `UserWarning` saying so.
 - Changing the **embedding** model makes existing vectors (for example in Supabase) incompatible. Re-ingest after any change.
 
 ---
@@ -367,8 +449,13 @@ The agent tests mock the LLMs, so they run offline and need no API key.
 - [ ] **`tests/test_api.py`**: still empty. Add route tests with `TestClient` and a mocked agent.
 - [x] **`app/models.py`**: `ChatResponse.timestamp` is now an ISO-8601 UTC string (`timezone` was missing from the imports).
 - [x] **`supabase/` lessons**: `langchain-postgres` added to `pyproject.toml`.
-- [ ] **OpenAI-based lessons** (4, 7, 9–13): switch to `common.llm.get_model()` / `get_embeddings()` so they follow the Gemini `.env` settings.
-- [ ] `src/lang_course/project/main.py` is an empty placeholder.
+- [x] **OpenAI-based lessons**: every lesson now uses `common.llm.get_model()` / `get_embeddings()` or a fixed Gemini model, so all of them run on a free `GOOGLE_API_KEY`.
+- [x] **Windows console crashes**: lessons that print arrows or box-drawing characters crashed with `UnicodeEncodeError`; `lang_course/__init__.py` now switches output to UTF-8.
+- [x] **`retrieval/long_context vs rag.py`** renamed to `long_context_vs_rag.py`, so it can be run with `python -m`.
+- [x] **`networkx`** added to `pyproject.toml` for the graph RAG lesson.
+- [x] **`embeddings/embedding.py`** and **`hybrid_search/hybrid_search.py`**: fixed crashes in the similarity ranking and the hybrid retriever test.
+- [ ] `src/lang_course/project/main.py` and `src/lang_course/project/readme.md` are empty placeholders.
+- [ ] Agentic RAG rebuilds its sample vector store on every retrieval, so the same document can appear more than once in the top results.
 
 ---
 
