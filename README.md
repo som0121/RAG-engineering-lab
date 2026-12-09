@@ -455,7 +455,7 @@ The agent tests mock the LLMs, so they run offline and need no API key.
 - [x] **`networkx`** added to `pyproject.toml` for the graph RAG lesson.
 - [x] **`embeddings/embedding.py`** and **`hybrid_search/hybrid_search.py`**: fixed crashes in the similarity ranking and the hybrid retriever test.
 - [ ] `src/lang_course/project/main.py` and `src/lang_course/project/readme.md` are empty placeholders.
-- [ ] Agentic RAG rebuilds its sample vector store on every retrieval, so the same document can appear more than once in the top results.
+- [x] **Agentic RAG duplicate documents**: the vector store is now passed through LangGraph's `config` (a store put in the state was dropped, so each retrieval rebuilt it and added copies), and sample documents have stable IDs. The router now decides on the best grade instead of the average, so one relevant document is enough to answer.
 
 ---
 

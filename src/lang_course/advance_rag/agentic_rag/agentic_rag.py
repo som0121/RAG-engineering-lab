@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 from langchain_chroma import Chroma
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.documents import Document
+from langchain_core.runnables import RunnableConfig
 
 from langgraph.graph import StateGraph, END
 
@@ -100,8 +101,13 @@ def create_sample_vectorstore():
         ),
     ]
 
+    # Stable IDs (one per source file): building the store again overwrites these
+    # documents instead of adding duplicate copies to the same collection.
     vectorstore = Chroma.from_documents(
-        documents=documents, embedding=embeddings, collection_name="agentic_rag_demo"
+        documents=documents,
+        embedding=embeddings,
+        ids=[doc.metadata["source"] for doc in documents],
+        collection_name="agentic_rag_demo",
     )
 
     return vectorstore
@@ -109,18 +115,22 @@ def create_sample_vectorstore():
 
 # NODE FUNCTIONS
 
-def retrieve_documents(state: RAGState) -> dict:
+def retrieve_documents(state: RAGState, config: RunnableConfig) -> dict:
     """
     Retrieve documents based on the query.
     Uses rewritten_query if available, otherwise original query.
+
+    The vector store comes from config["configurable"]["vectorstore"], not from the
+    state: LangGraph drops any key that isn't declared in RAGState, so a store passed
+    in the state never reaches this node.
     """
     query = state.get("rewritten_query") or state["query"]
 
     print(f"\n[RETRIEVE] Searching for: '{query}'")
 
-    vectorstore = state.get("_vectorstore")  # Injected at runtime
-    if not vectorstore:
-        # Fallback - create new (in production, pass via config)
+    vectorstore = config.get("configurable", {}).get("vectorstore")
+    if vectorstore is None:
+        # Fallback for running the graph without a store in config
         vectorstore = create_sample_vectorstore()
 
     retriever = vectorstore.as_retriever(search_kwargs={"k": 3})
@@ -196,10 +206,13 @@ def grade_documents(state: RAGState) -> dict:
             relevant_docs.append(doc)
 
     avg_score = sum(scores) / len(scores) if scores else 0
-    print(f"[GRADE] Average relevance: {avg_score:.2f}")
+    # The router decides on the BEST score: one relevant document is enough to answer.
+    # The average would let unrelated top-k results outvote a perfect match.
+    best_score = max(scores) if scores else 0
+    print(f"[GRADE] Average relevance: {avg_score:.2f}, best: {best_score:.2f}")
     print(f"[GRADE] Keeping {len(relevant_docs)}/{len(documents)} documents")
 
-    return {"documents": relevant_docs, "relevance_score": avg_score}
+    return {"documents": relevant_docs, "relevance_score": best_score}
 
 
 def rewrite_query(state: RAGState) -> dict:
@@ -448,10 +461,12 @@ def run_demo():
             "relevance_score": 0.0,
             "retry_count": 0,
             "max_retries": 2,
-            "_vectorstore": vectorstore,  # Pass vectorstore via state
         }
 
-        result = app.invoke(initial_state)
+        # Share one vector store with every node through the run config
+        result = app.invoke(
+            initial_state, config={"configurable": {"vectorstore": vectorstore}}
+        )
 
         print("\n" + "-" * 60)
         print("FINAL ANSWER:")
